@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investment Portfolio Analytics - Live Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            line-height: 1.4;
+            padding: 20px;
+        }
+
+        .header-section {
+            text-align: center;
+            margin-bottom: 50px;
+            border-bottom: 1px solid #2a2a2a;
+            padding-bottom: 30px;
+        }
+
+        .firm-logo {
+            font-size: 1.1em;
+            color: #8a8a8a;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 20px;
+            font-weight: 300;
+        }
+
+        .portfolio-title {
+            font-size: 3.2em;
+            font-weight: 200;
+            color: #ffffff;
+            margin-bottom: 15px;
+            letter-spacing: -1px;
+        }
+
+        .subtitle {
+            font-size: 1.3em;
+            color: #666;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+
+        .timestamp {
+            font-size: 0.9em;
+            color: #444;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        .control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .control-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: background 0.3s;
+        }
+
+        .control-btn:hover {
+            background: #0056b3;
+        }
+
+        .control-btn.active {
+            background: #28a745;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 60px;
+        }
+
+        .kpi-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 30px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 123, 255, 0.3);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #00d4aa, #007bff);
+        }
+
+        .kpi-card.negative::before {
+            background: linear-gradient(90deg, #ff5757, #ff8a80);
+        }
+
+        .kpi-label {
+            font-size: 0.85em;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 12px;
+            font-weight: 500;
+            position: relative;
+        }
+
+        .info-tooltip {
+            position: absolute;
+            top: -2px;
+            right: 0;
+            width: 16px;
+            height: 16px;
+            background: #007bff;
+            color: white;
+            border-radius: 50%;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: help;
+            font-weight: bold;
+        }
+
+        .tooltip {
+            position: relative;
+        }
+
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 280px;
+            background-color: #333;
+            color: #fff;
+            text-align: left;
+            border-radius: 6px;
+            padding: 10px;
+            position: fixed;
+            z-index: 9999;
+            top: auto;
+            bottom: auto;
+            right: auto;
+            left: auto;
+            font-size: 12px;
+            line-height: 1.4;
+            font-weight: normal;
+            text-transform: none;
+            letter-spacing: 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+        }
+
+        .kpi-value {
+            font-size: 2.8em;
+            font-weight: 200;
+            color: #ffffff;
+            margin-bottom: 8px;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        .kpi-change {
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+
+        .auto-calc {
+            background: rgba(0, 255, 0, 0.1) !important;
+            border: 1px dashed #00ff00 !important;
+            border-radius: 4px !important;
+            padding: 2px 4px !important;
+        }
+
+        /* Remove green styling from negative auto-calculated values */
+        .auto-calc.negative {
+            background: rgba(255, 87, 87, 0.1) !important;
+            border: 1px dashed #ff5757 !important;
+        }
+
+        .positive { color: #00d4aa; }
+        .negative { color: #ff5757; }
+        .neutral { color: #ffa726; }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 60px 0 30px 0;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #333;
+            position: relative;
+        }
+
+        .section-title {
+            font-size: 1.8em;
+            font-weight: 300;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+        }
+
+        .section-meta {
+            font-size: 0.85em;
+            color: #666;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        .add-row-btn, .add-investment-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 20px 0;
+            transition: background 0.3s;
+        }
+
+        .add-investment-btn {
+            background: #ffc107;
+            color: #000;
+            font-size: 16px;
+            padding: 15px 30px;
+            margin: 40px auto;
+            display: block;
+        }
+
+        .add-row-btn:hover {
+            background: #218838;
+        }
+
+        .add-investment-btn:hover {
+            background: #e0a800;
+        }
+
+        .portfolio-table {
+            background: #161616;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 40px;
+            border: 1px solid #2a2a2a;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .table-header {
+            background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
+            padding: 25px 30px;
+            border-bottom: 1px solid #333;
+        }
+
+        .portfolio-name {
+            font-size: 1.4em;
+            font-weight: 500;
+            color: #ffffff;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .portfolio-return {
+            font-size: 0.9em;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        .portfolio-return.positive {
+            background: rgba(0, 212, 170, 0.2);
+            color: #00d4aa;
+            border: 1px solid #00d4aa40;
+        }
+
+        .portfolio-return.negative {
+            background: rgba(255, 87, 87, 0.2);
+            color: #ff5757;
+            border: 1px solid #ff575740;
+        }
+
+        .closed-indicator {
+            background: #ff5757;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7em;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .portfolio-meta {
+            font-size: 0.9em;
+            color: #888;
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .portfolio-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 20px;
+            padding: 25px 30px;
+            background: #1a1a1a;
+            border-bottom: 1px solid #2a2a2a;
+        }
+
+        .metric-item {
+            text-align: center;
+            padding: 15px;
+            background: #222;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        .metric-item.negative {
+            background: #2a1a1a;
+            border-color: #ff5757;
+        }
+
+        .metric-label {
+            font-size: 0.75em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #ffffff;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        .transactions-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .transactions-table th {
+            background: #0f0f0f;
+            color: #888;
+            padding: 18px 20px;
+            text-align: left;
+            font-size: 0.8em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            border-bottom: 1px solid #333;
+        }
+
+        .transactions-table td {
+            padding: 16px 20px;
+            border-bottom: 1px solid #2a2a2a;
+            font-family: 'SF Mono', Monaco, monospace;
+            font-size: 0.9em;
+        }
+
+        .transactions-table tr:hover {
+            background: #1f1f1f;
+        }
+
+        /* Transaction dropdown styling */
+        .transaction-select {
+            background: #2a2a2a;
+            color: #ffffff;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.3s;
+        }
+
+        .transaction-select.transaction-buy {
+            background: rgba(0, 212, 170, 0.2);
+            color: #00d4aa;
+            border: 1px solid #00d4aa60;
+            box-shadow: 0 0 10px rgba(0, 212, 170, 0.3);
+        }
+
+        .transaction-select.transaction-dividend {
+            background: rgba(0, 123, 255, 0.2);
+            color: #007bff;
+            border: 1px solid #007bff60;
+            box-shadow: 0 0 10px rgba(0, 123, 255, 0.3);
+        }
+
+        .transaction-select.transaction-withdrawal {
+            background: rgba(255, 87, 87, 0.2);
+            color: #ff5757;
+            border: 1px solid #ff575760;
+            box-shadow: 0 0 10px rgba(255, 87, 87, 0.3);
+        }
+
+        .editable {
+            background: rgba(0, 123, 255, 0.1) !important;
+            border: 1px dashed #007bff !important;
+            border-radius: 4px !important;
+            padding: 2px 6px !important;
+            transition: all 0.3s;
+            min-width: 50px;
+            display: inline-block;
+        }
+
+        .editable:focus {
+            outline: 2px solid #007bff;
+            background: rgba(0, 123, 255, 0.2) !important;
+        }
+
+        .delete-row {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 10px;
+        }
+
+        .delete-row:hover {
+            background: #c82333;
+        }
+
+        .na-value {
+            color: #888;
+            font-style: italic;
+        }
+
+        @media print {
+            .control-panel, .add-row-btn, .delete-row, .add-investment-btn { display: none; }
+            body { background: white; color: black; }
+            .kpi-card, .portfolio-table { 
+                background: white !important; 
+                border: 1px solid #ddd !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .portfolio-title { font-size: 2.2em; }
+            .kpi-grid { grid-template-columns: 1fr; }
+            .portfolio-metrics { grid-template-columns: repeat(2, 1fr); }
+            .section-header { flex-direction: column; align-items: flex-start; }
+            .portfolio-meta { flex-direction: column; gap: 10px; }
+            .control-panel { position: relative; top: 0; right: 0; margin-bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="control-panel">
+        <button class="control-btn" onclick="toggleEditMode()">🖊️ Edit Mode</button>
+        <button class="control-btn" onclick="downloadUpdatedFile()">💾 Download Updated File</button>
+        <button class="control-btn" onclick="printReport()">🖨️ Print</button>
+    </div>
+
+    <!-- Header Section -->
+    <div class="header-section">
+        <div class="firm-logo editable-text" contenteditable="false">INSTITUTIONAL WEALTH MANAGEMENT</div>
+        <h1 class="portfolio-title editable-text" contenteditable="false">PORTFOLIO ANALYTICS</h1>
+        <div class="subtitle editable-text" contenteditable="false">High-Yield Dividend Strategy | Multi-Asset Allocation</div>
+        <div class="timestamp">Report Generated: <span class="editable-text" contenteditable="false">November 5, 2025 • 14:32 EST</span></div>
+        <div style="margin-top: 15px; padding: 10px; background: rgba(0, 123, 255, 0.1); border-radius: 6px; font-size: 0.85em; color: #007bff;">
+            💡 <strong>How to Save:</strong> Make your edits → Click "💾 Download Updated File" → Use the new downloaded file to keep your changes permanently
+        </div>
+    </div>
+
+    <!-- Key Performance Indicators -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label tooltip">
+                Assets Under Management
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Sum of all Total Investment amounts from open portfolios only. Closed positions are excluded.</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc" id="total-investment">$245,879</div>
+            <div class="kpi-change neutral editable-text" contenteditable="false">Initial Capital Deployed</div>
+        </div>
+        
+        <div class="kpi-card" id="current-portfolio-card">
+            <div class="kpi-label tooltip">
+                Current Portfolio Value
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Sum of all Current Values from each portfolio. Shows the current market worth of all holdings.</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc negative" id="current-portfolio-value">$119,725</div>
+            <div class="kpi-change negative" id="portfolio-change">-51.3% from cost basis</div>
+        </div>
+        
+        <div class="kpi-card" id="unrealized-pnl-card">
+            <div class="kpi-label tooltip">
+                Total Unrealized P&L
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Sum of all Unrealized P&L from active positions. Shows gains/losses on holdings that haven't been sold (excludes dividend income).</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc negative" id="total-unrealized-pnl">-$81,991</div>
+            <div class="kpi-change negative" id="unrealized-change">Paper gains/losses only</div>
+        </div>
+        
+        <div class="kpi-card" id="unrealized-pnl-with-dividends-card">
+            <div class="kpi-label tooltip">
+                Unrealized P&L w/Dividends
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Total return impact: Unrealized P&L plus all dividend income received. Shows complete performance picture.</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc negative" id="total-unrealized-pnl-with-dividends">-$34,278</div>
+            <div class="kpi-change" id="unrealized-with-dividends-change">Total return impact</div>
+        </div>
+        
+        <div class="kpi-card">
+            <div class="kpi-label tooltip">
+                Dividend Income Generated
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Sum of all dividend payments received across all portfolios. Real cash income generated.</span>
+                </div>
+            </div>
+            <div class="kpi-value positive auto-calc" id="total-dividends">$47,713</div>
+            <div class="kpi-change positive">Cash income received</div>
+        </div>
+        
+        <div class="kpi-card" id="realized-pnl-card">
+            <div class="kpi-label tooltip">
+                Total Realized P&L
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">For closed positions: (Total Withdrawals + Dividends) - Total Investment. Shows true realized gains/losses when positions are completely closed out.</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc positive" id="total-realized-pnl">$88,788</div>
+            <div class="kpi-change positive" id="realized-change">Locked in gains/losses</div>
+        </div>
+        
+        <div class="kpi-card">
+            <div class="kpi-label tooltip">
+                Portfolio Dividend Yield
+                <div class="info-tooltip">i
+                    <span class="tooltiptext">Total dividends received divided by total investment. Shows the cash return rate on invested capital.</span>
+                </div>
+            </div>
+            <div class="kpi-value auto-calc positive" id="dividend-yield">14.5%</div>
+            <div class="kpi-change positive editable-text" contenteditable="false">Annualized yield rate</div>
+        </div>
+    </div>
+
+    <div id="investments-container">
+        <!-- Portfolio 1: MSTY -->
+        <div class="investment-section" data-portfolio="1">
+            <div class="section-header">
+                <div class="section-title editable-text" contenteditable="false">MSTY - MSTR Covered Calls</div>
+                <div class="section-meta editable-text" contenteditable="false">Position Size: 26.27% | Risk Rating: High</div>
+            </div>
+
+            <div class="portfolio-table">
+                <div class="table-header">
+                    <div class="portfolio-name">
+                        <span class="editable-text" contenteditable="false">MSTY - Yieldmax</span>
+                        <span class="portfolio-return negative" id="portfolio-1-return">-9.9%</span>
+                        <span class="closed-indicator" id="portfolio-1-closed" style="display: none;">CLOSED</span>
+                    </div>
+                    <div class="portfolio-meta">
+                        <span class="editable-text" contenteditable="false">Ticker: MSTY</span>
+                        <span class="editable-text" contenteditable="false">Expense Ratio: 0.99%</span>
+                        <span class="editable-text" contenteditable="false">Strategy: Covered Call</span>
+                    </div>
+                </div>
+                
+                <div class="portfolio-metrics">
+                    <div class="metric-item">
+                        <div class="metric-label">Total Investment</div>
+                        <div class="metric-value auto-calc portfolio-1-investment">$171,651</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Value</div>
+                        <div class="metric-value editable-text" contenteditable="false">$58,029</div>
+                    </div>
+                    <div class="metric-item negative" id="portfolio-1-unrealized-item">
+                        <div class="metric-label">Unrealized P&L</div>
+                        <div class="metric-value auto-calc portfolio-1-unrealized negative">-$73,399</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-1-unrealized-with-dividends-item">
+                        <div class="metric-label">Unrealized P&L w/Dividends</div>
+                        <div class="metric-value auto-calc portfolio-1-unrealized-with-dividends">-$33,176</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-1-realized-item">
+                        <div class="metric-label">Realized P&L</div>
+                        <div class="metric-value auto-calc portfolio-1-realized positive">$14,541</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Dividend Income</div>
+                        <div class="metric-value positive auto-calc portfolio-1-dividends">$40,223</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Shares</div>
+                        <div class="metric-value auto-calc portfolio-1-shares">6,900</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Avg. Cost Basis</div>
+                        <div class="metric-value auto-calc portfolio-1-basis">$22.546</div>
+                    </div>
+                </div>
+
+                <table class="transactions-table" id="portfolio-1-table">
+                    <thead>
+                        <tr>
+                            <th class="editable-text" contenteditable="false">Trade Date</th>
+                            <th class="editable-text" contenteditable="false">Transaction</th>
+                            <th class="editable-text" contenteditable="false">Shares</th>
+                            <th class="editable-text" contenteditable="false">Price</th>
+                            <th class="editable-text" contenteditable="false">Amount</th>
+                            <th class="editable-text" contenteditable="false">Dividend Rate</th>
+                            <th class="editable-text" contenteditable="false">Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-09</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">51</td>
+                            <td class="editable-text amount-field" contenteditable="false">20.30</td>
+                            <td class="editable-text amount-field" contenteditable="false">1035.29</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-11</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">68.12</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.33</td>
+                            <td class="editable-text" contenteditable="false">Paid</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-11</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">4</td>
+                            <td class="editable-text amount-field" contenteditable="false">19.28</td>
+                            <td class="editable-text amount-field" contenteditable="false">77.12</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-21</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">19</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.06</td>
+                            <td class="editable-text amount-field" contenteditable="false">400.05</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-22</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">19</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.40</td>
+                            <td class="editable-text amount-field" contenteditable="false">425.60</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-23</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">10</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.59</td>
+                            <td class="editable-text amount-field" contenteditable="false">225.89</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-23</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">5</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.74</td>
+                            <td class="editable-text amount-field" contenteditable="false">113.70</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-04-25</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">477</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.56</td>
+                            <td class="editable-text amount-field" contenteditable="false">11238.12</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-09</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1388.44</td>
+                            <td class="editable-text amount-field" contenteditable="false">2.37</td>
+                            <td class="editable-text" contenteditable="false">Paid</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-09</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">15</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.48</td>
+                            <td class="editable-text amount-field" contenteditable="false">352.20</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-13</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">300</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.74</td>
+                            <td class="editable-text amount-field" contenteditable="false">7121.94</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-13</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">140</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.78</td>
+                            <td class="editable-text amount-field" contenteditable="false">3328.68</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-13</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">45</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.84</td>
+                            <td class="editable-text amount-field" contenteditable="false">1072.63</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-13</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">45</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.82</td>
+                            <td class="editable-text amount-field" contenteditable="false">1071.67</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-14</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">30</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.56</td>
+                            <td class="editable-text amount-field" contenteditable="false">706.77</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-15</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">8</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.25</td>
+                            <td class="editable-text amount-field" contenteditable="false">186.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-19</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">1590</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.87</td>
+                            <td class="editable-text amount-field" contenteditable="false">36355.35</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-05-19</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">6</td>
+                            <td class="editable-text amount-field" contenteditable="false">23.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">137.97</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-02</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">64</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.79</td>
+                            <td class="editable-text amount-field" contenteditable="false">1394.56</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-06</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">3970.89</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.47</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-12</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">200</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.17</td>
+                            <td class="editable-text amount-field" contenteditable="false">4233.99</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-16</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">240</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.11</td>
+                            <td class="editable-text amount-field" contenteditable="false">5066.38</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-20</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">60</td>
+                            <td class="editable-text amount-field" contenteditable="false">20.51</td>
+                            <td class="editable-text amount-field" contenteditable="false">1230.73</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-06-26</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">50</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.52</td>
+                            <td class="editable-text amount-field" contenteditable="false">1075.74</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-07-07</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">2662.13</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.24</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-07-16</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">2325</td>
+                            <td class="editable-text amount-field" contenteditable="false">21.50</td>
+                            <td class="editable-text amount-field" contenteditable="false">49987.56</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-07-16</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">437</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.87</td>
+                            <td class="editable-text amount-field" contenteditable="false">9996.36</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-07-17</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">88</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.79</td>
+                            <td class="editable-text amount-field" contenteditable="false">2005.52</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-07-17</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">2000</td>
+                            <td class="editable-text amount-field" contenteditable="false">22.91</td>
+                            <td class="editable-text amount-field" contenteditable="false">45813.05</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-08-01</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">8269.36</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.18</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-08-29</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">7630.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.09</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-09-11</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">100</td>
+                            <td class="editable-text amount-field" contenteditable="false">15.40</td>
+                            <td class="editable-text amount-field" contenteditable="false">1539.48</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-09-26</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">6969.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">1.01</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-17</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">4191.06</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.61</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-24</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1464.18</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.21</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-31</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1327.56</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.19</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-11-06</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1164.72</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.17</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-11-14</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1117.80</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.16</td>
+                            <td class="editable-text" contenteditable="false">Pending</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button class="add-row-btn" onclick="addRow('portfolio-1-table')">+ Add Transaction</button>
+            </div>
+        </div>
+
+        <!-- Portfolio 2: TSYY -->
+        <div class="investment-section" data-portfolio="2">
+            <div class="section-header">
+                <div class="section-title editable-text" contenteditable="false">TSYY - Levered 2x</div>
+                <div class="section-meta editable-text" contenteditable="false">Position Size: 50.11% | Risk Rating: Extreme</div>
+            </div>
+
+            <div class="portfolio-table">
+                <div class="table-header">
+                    <div class="portfolio-name">
+                        <span class="editable-text" contenteditable="false">TSYY - Granite Shares</span>
+                        <span class="portfolio-return negative" id="portfolio-2-return">-4.5%</span>
+                        <span class="closed-indicator" id="portfolio-2-closed" style="display: none;">CLOSED</span>
+                    </div>
+                    <div class="portfolio-meta">
+                        <span class="editable-text" contenteditable="false">Ticker: TSYY</span>
+                        <span class="editable-text" contenteditable="false">Expense Ratio: 0.85%</span>
+                        <span class="editable-text" contenteditable="false">Strategy: Levered 2x</span>
+                    </div>
+                </div>
+                
+                <div class="portfolio-metrics">
+                    <div class="metric-item">
+                        <div class="metric-label">Total Investment</div>
+                        <div class="metric-value auto-calc portfolio-2-investment">$74,228</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Value</div>
+                        <div class="metric-value editable-text" contenteditable="false">$61,696</div>
+                    </div>
+                    <div class="metric-item negative" id="portfolio-2-unrealized-item">
+                        <div class="metric-label">Unrealized P&L</div>
+                        <div class="metric-value auto-calc portfolio-2-unrealized negative">-$8,592</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-2-unrealized-with-dividends-item">
+                        <div class="metric-label">Unrealized P&L w/Dividends</div>
+                        <div class="metric-value auto-calc portfolio-2-unrealized-with-dividends">-$4,652</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-2-realized-item">
+                        <div class="metric-label">Realized P&L</div>
+                        <div class="metric-value auto-calc portfolio-2-realized na-value">N/A</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Dividend Income</div>
+                        <div class="metric-value positive auto-calc portfolio-2-dividends">$3,940</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Shares</div>
+                        <div class="metric-value auto-calc portfolio-2-shares">9,640</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Avg. Cost Basis</div>
+                        <div class="metric-value auto-calc portfolio-2-basis">$7.70</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Dividend Yield</div>
+                        <div class="metric-value auto-calc portfolio-2-yield">5.3%</div>
+                    </div>
+                </div>
+
+                <table class="transactions-table" id="portfolio-2-table">
+                    <thead>
+                        <tr>
+                            <th class="editable-text" contenteditable="false">Trade Date</th>
+                            <th class="editable-text" contenteditable="false">Transaction</th>
+                            <th class="editable-text" contenteditable="false">Shares</th>
+                            <th class="editable-text" contenteditable="false">Price</th>
+                            <th class="editable-text" contenteditable="false">Amount</th>
+                            <th class="editable-text" contenteditable="false">Dividend Rate</th>
+                            <th class="editable-text" contenteditable="false">Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-24</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">9640</td>
+                            <td class="editable-text amount-field" contenteditable="false">7.70</td>
+                            <td class="editable-text amount-field" contenteditable="false">74228.20</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-11-04</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1991.43</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.21</td>
+                            <td class="editable-text" contenteditable="false">Paid</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-11-12</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1949.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.20</td>
+                            <td class="editable-text" contenteditable="false">Paid</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button class="add-row-btn" onclick="addRow('portfolio-2-table')">+ Add Transaction</button>
+            </div>
+        </div>
+
+        <!-- Portfolio 3: ULTY (CLOSED) -->
+        <div class="investment-section" data-portfolio="3" data-closed="true">
+            <div class="section-header">
+                <div class="section-title editable-text" contenteditable="false">ULTY - Covered Calls</div>
+                <div class="section-meta editable-text" contenteditable="false">Position Size: 23.66% | Risk Rating: Medium</div>
+            </div>
+
+            <div class="portfolio-table">
+                <div class="table-header">
+                    <div class="portfolio-name">
+                        <span class="editable-text" contenteditable="false">ULTY - Yieldmax</span>
+                        <span class="portfolio-return positive" id="portfolio-3-return">+2.7%</span>
+                        <span class="closed-indicator" id="portfolio-3-closed" style="display: inline-block;">CLOSED</span>
+                    </div>
+                    <div class="portfolio-meta">
+                        <span class="editable-text" contenteditable="false">Ticker: ULTY</span>
+                        <span class="editable-text" contenteditable="false">Expense Ratio: 0.75%</span>
+                        <span class="editable-text" contenteditable="false">Strategy: Covered Calls</span>
+                    </div>
+                </div>
+                
+                <div class="portfolio-metrics">
+                    <div class="metric-item">
+                        <div class="metric-label">Total Investment</div>
+                        <div class="metric-value auto-calc portfolio-3-investment">$82,425</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Value</div>
+                        <div class="metric-value editable-text" contenteditable="false">$0</div>
+                    </div>
+                    <div class="metric-item negative" id="portfolio-3-unrealized-item">
+                        <div class="metric-label">Unrealized P&L</div>
+                        <div class="metric-value auto-calc portfolio-3-unrealized negative">-$78,876</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-3-unrealized-with-dividends-item">
+                        <div class="metric-label">Unrealized P&L w/Dividends</div>
+                        <div class="metric-value auto-calc portfolio-3-unrealized-with-dividends negative">-$75,327</div>
+                    </div>
+                    <div class="metric-item" id="portfolio-3-realized-item">
+                        <div class="metric-label">Realized P&L</div>
+                        <div class="metric-value auto-calc portfolio-3-realized positive">$74,247</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Dividend Income</div>
+                        <div class="metric-value positive auto-calc portfolio-3-dividends">$3,549</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Current Shares</div>
+                        <div class="metric-value auto-calc portfolio-3-shares">0</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Avg. Cost Basis</div>
+                        <div class="metric-value auto-calc portfolio-3-basis">$5.4957</div>
+                    </div>
+                    <div class="metric-item">
+                        <div class="metric-label">Dividend Yield</div>
+                        <div class="metric-value auto-calc portfolio-3-yield">4.3%</div>
+                    </div>
+                </div>
+
+                <table class="transactions-table" id="portfolio-3-table">
+                    <thead>
+                        <tr>
+                            <th class="editable-text" contenteditable="false">Trade Date</th>
+                            <th class="editable-text" contenteditable="false">Transaction</th>
+                            <th class="editable-text" contenteditable="false">Shares</th>
+                            <th class="editable-text" contenteditable="false">Price</th>
+                            <th class="editable-text" contenteditable="false">Amount</th>
+                            <th class="editable-text" contenteditable="false">Dividend Rate</th>
+                            <th class="editable-text" contenteditable="false">Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-09-25</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">4500</td>
+                            <td class="editable-text amount-field" contenteditable="false">5.48</td>
+                            <td class="editable-text amount-field" contenteditable="false">24660.12</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-09-25</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">4600</td>
+                            <td class="editable-text amount-field" contenteditable="false">5.48</td>
+                            <td class="editable-text amount-field" contenteditable="false">25208.12</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-03</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">830.83</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.09</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-07</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">5000</td>
+                            <td class="editable-text amount-field" contenteditable="false">5.52</td>
+                            <td class="editable-text amount-field" contenteditable="false">27590.61</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-07</td>
+                            <td><select class="transaction-select transaction-buy" onchange="updateTransactionType(this)" disabled><option value="Buy" selected>Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">900</td>
+                            <td class="editable-text amount-field" contenteditable="false">5.52</td>
+                            <td class="editable-text amount-field" contenteditable="false">4966.22</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-10</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1356.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.09</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-16</td>
+                            <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">1362.00</td>
+                            <td class="editable-text amount-field" contenteditable="false">0.09</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                        <tr>
+                            <td class="editable-text" contenteditable="false">2025-10-23</td>
+                            <td><select class="transaction-select transaction-withdrawal" onchange="updateTransactionType(this)" disabled><option value="Buy">Buy</option><option value="Dividend">Dividend</option><option value="Withdrawal" selected>Withdrawal</option></select></td>
+                            <td class="editable-text amount-field" contenteditable="false">15000</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text amount-field" contenteditable="false">74247.18</td>
+                            <td class="editable-text amount-field" contenteditable="false">—</td>
+                            <td class="editable-text" contenteditable="false">Settled</td>
+                            <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button class="add-row-btn" onclick="addRow('portfolio-3-table')">+ Add Transaction</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="add-investment-btn" onclick="addNewInvestment()">+ Add New Investment</button>
+
+    <script>
+        let editMode = false;
+        let portfolioCounter = 3;
+
+        function toggleEditMode() {
+            editMode = !editMode;
+            const editableElements = document.querySelectorAll('.editable-text');
+            const selectElements = document.querySelectorAll('.transaction-select');
+            const button = document.querySelector('.control-btn');
+            
+            editableElements.forEach(element => {
+                element.contentEditable = editMode;
+                if (editMode) {
+                    element.classList.add('editable');
+                } else {
+                    element.classList.remove('editable');
+                }
+            });
+            
+            // Enable/disable select elements based on edit mode
+            selectElements.forEach(element => {
+                element.disabled = !editMode;
+            });
+            
+            if (editMode) {
+                button.textContent = '💾 Save & Exit';
+                button.classList.add('active');
+            } else {
+                button.textContent = '🖊️ Edit Mode';
+                button.classList.remove('active');
+                calculateTotals();
+            }
+        }
+
+        function addNewInvestment() {
+            portfolioCounter++;
+            const investmentsContainer = document.getElementById('investments-container');
+            
+            const newInvestmentHTML = `
+                <div class="investment-section" data-portfolio="${portfolioCounter}">
+                    <div class="section-header">
+                        <div class="section-title editable-text" contenteditable="${editMode}">New Investment ${portfolioCounter}</div>
+                        <div class="section-meta editable-text" contenteditable="${editMode}">Position Size: 0% | Risk Rating: Medium</div>
+                    </div>
+
+                    <div class="portfolio-table">
+                        <div class="table-header">
+                            <div class="portfolio-name">
+                                <span class="editable-text" contenteditable="${editMode}">New Investment Name</span>
+                                <span class="portfolio-return" id="portfolio-${portfolioCounter}-return">0.0%</span>
+                                <span class="closed-indicator" id="portfolio-${portfolioCounter}-closed" style="display: none;">CLOSED</span>
+                            </div>
+                            <div class="portfolio-meta">
+                                <span class="editable-text" contenteditable="${editMode}">Ticker: XXX</span>
+                                <span class="editable-text" contenteditable="${editMode}">Expense Ratio: 0.00%</span>
+                                <span class="editable-text" contenteditable="${editMode}">Strategy: Growth</span>
+                            </div>
+                        </div>
+                        
+                        <div class="portfolio-metrics">
+                            <div class="metric-item">
+                                <div class="metric-label">Total Investment</div>
+                                <div class="metric-value auto-calc portfolio-${portfolioCounter}-investment">$0</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">Current Value</div>
+                                <div class="metric-value editable-text" contenteditable="${editMode}">$0</div>
+                            </div>
+                            <div class="metric-item" id="portfolio-${portfolioCounter}-unrealized-item">
+                                <div class="metric-label">Unrealized P&L</div>
+                                <div class="metric-value auto-calc portfolio-${portfolioCounter}-unrealized">$0</div>
+                            </div>
+                            <div class="metric-item" id="portfolio-${portfolioCounter}-realized-item">
+                                <div class="metric-label">Realized P&L</div>
+                                <div class="metric-value auto-calc portfolio-${portfolioCounter}-realized na-value">N/A</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">Dividend Income</div>
+                                <div class="metric-value positive auto-calc portfolio-${portfolioCounter}-dividends">$0</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">Current Shares</div>
+                                <div class="metric-value auto-calc portfolio-${portfolioCounter}-shares">0</div>
+                            </div>
+                            <div class="metric-item">
+                                <div class="metric-label">Avg. Cost Basis</div>
+                                <div class="metric-value auto-calc portfolio-${portfolioCounter}-basis">$0</div>
+                            </div>
+                        </div>
+
+                        <table class="transactions-table" id="portfolio-${portfolioCounter}-table">
+                            <thead>
+                                <tr>
+                                    <th class="editable-text" contenteditable="${editMode}">Trade Date</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Transaction</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Shares</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Price</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Amount</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Dividend Rate</th>
+                                    <th class="editable-text" contenteditable="${editMode}">Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Empty table ready for transactions -->
+                            </tbody>
+                        </table>
+                        <button class="add-row-btn" onclick="addRow('portfolio-${portfolioCounter}-table')">+ Add Transaction</button>
+                    </div>
+                </div>
+            `;
+            
+            investmentsContainer.insertAdjacentHTML('beforeend', newInvestmentHTML);
+            
+            // Apply edit mode styling if currently in edit mode
+            if (editMode) {
+                const newSection = investmentsContainer.lastElementChild;
+                newSection.querySelectorAll('.editable-text').forEach(element => {
+                    element.classList.add('editable');
+                });
+                // Enable select elements if in edit mode
+                newSection.querySelectorAll('.transaction-select').forEach(element => {
+                    element.disabled = false;
+                });
+            } else {
+                // Disable select elements if not in edit mode
+                const newSection = investmentsContainer.lastElementChild;
+                newSection.querySelectorAll('.transaction-select').forEach(element => {
+                    element.disabled = true;
+                });
+            }
+            
+            calculateTotals();
+        }
+
+        function addRow(tableId) {
+            const table = document.getElementById(tableId);
+            const tbody = table.querySelector('tbody');
+            const newRow = tbody.insertRow();
+            
+            newRow.innerHTML = `
+                <td class="editable-text" contenteditable="${editMode}">2025-11-15</td>
+                <td><select class="transaction-select transaction-dividend" onchange="updateTransactionType(this)" ${!editMode ? 'disabled' : ''}><option value="Buy">Buy</option><option value="Dividend" selected>Dividend</option><option value="Withdrawal">Withdrawal</option></select></td>
+                <td class="editable-text amount-field" contenteditable="${editMode}">—</td>
+                <td class="editable-text amount-field" contenteditable="${editMode}">—</td>
+                <td class="editable-text amount-field" contenteditable="${editMode}">0.00</td>
+                <td class="editable-text amount-field" contenteditable="${editMode}">0.00</td>
+                <td class="editable-text" contenteditable="${editMode}">Pending</td>
+                <td><button class="delete-row" onclick="deleteRow(this)">🗑️</button></td>
+            `;
+            
+            if (editMode) {
+                newRow.querySelectorAll('.editable-text').forEach(cell => {
+                    cell.classList.add('editable');
+                });
+            }
+            
+            // Apply initial styling to new select element
+            const newSelect = newRow.querySelector('.transaction-select');
+            if (newSelect) {
+                updateTransactionType(newSelect);
+            }
+            
+            calculateTotals();
+        }
+
+        function updateTransactionType(selectElement) {
+            const value = selectElement.value.toLowerCase();
+            
+            // Remove existing classes
+            selectElement.classList.remove('transaction-buy', 'transaction-dividend', 'transaction-withdrawal');
+            
+            // Add appropriate class based on selection
+            if (value === 'buy') {
+                selectElement.classList.add('transaction-buy');
+            } else if (value === 'dividend') {
+                selectElement.classList.add('transaction-dividend');
+            } else if (value === 'withdrawal') {
+                selectElement.classList.add('transaction-withdrawal');
+            }
+            
+            // Recalculate totals when transaction type changes
+            calculateTotals();
+        }
+
+        function deleteRow(button) {
+            if (confirm('Delete this transaction?')) {
+                button.closest('tr').remove();
+                calculateTotals();
+            }
+        }
+
+        function calculateTotals() {
+            let totalInvestmentSum = 0;
+            let totalCurrentValue = 0;
+            let totalUnrealizedPnL = 0;
+            let totalUnrealizedPnLWithDividends = 0;
+            let totalRealizedPnL = 0;
+            let totalDividends = 0;
+            let hasAnyRealized = false;
+
+            // Calculate for each portfolio
+            document.querySelectorAll('.investment-section').forEach(section => {
+                const portfolioNum = section.getAttribute('data-portfolio');
+                const isClosed = section.getAttribute('data-closed') === 'true';
+                
+                let portfolioInvestment = 0;
+                let portfolioDividends = 0;
+                let portfolioShares = 0;
+                let portfolioRealizedPnL = 0;
+                let weightedPriceSum = 0;
+                let totalSharesBought = 0;
+                let hasWithdrawals = false;
+                
+                // Get current value (editable field)
+                const currentValueElement = section.querySelector('.metric-value.editable-text');
+                const currentValue = parseFloat(currentValueElement?.textContent.replace(/[$,]/g, '')) || 0;
+                
+                // Process transactions
+                section.querySelectorAll(`#portfolio-${portfolioNum}-table tbody tr`).forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length < 5) return;
+                    
+                    // Get transaction type from select element, not text content
+                    const selectElement = cells[1].querySelector('select');
+                    const transactionType = selectElement ? selectElement.value.toLowerCase() : cells[1].textContent.toLowerCase().trim();
+                    
+                    const shares = parseFloat(cells[2].textContent.replace(/[,—]/g, '')) || 0;
+                    const price = parseFloat(cells[3].textContent.replace(/[$,—]/g, '')) || 0;
+                    const amount = parseFloat(cells[4].textContent.replace(/[$,—]/g, '')) || 0;
+                    
+                    if (transactionType === 'buy') {
+                        portfolioInvestment += Math.abs(amount);
+                        portfolioShares += shares;
+                        if (price > 0 && shares > 0) {
+                            weightedPriceSum += price * shares;
+                            totalSharesBought += shares;
+                        }
+                    } else if (transactionType === 'dividend') {
+                        // Dividends are ALWAYS counted as income, regardless of other transactions
+                        portfolioDividends += Math.abs(amount);
+                    } else if (transactionType === 'sell' || transactionType === 'withdrawal') {
+                        hasWithdrawals = true;
+                        // For withdrawals, subtract shares if specified but DON'T affect dividend income
+                        if (shares > 0) {
+                            portfolioShares -= shares;
+                        }
+                        portfolioRealizedPnL += amount; // amount is already positive for withdrawals in this context
+                        // NOTE: Withdrawals do NOT reduce dividend income - dividends are separate income received
+                    }
+                });
+                
+                // Calculate average cost basis with higher precision
+                const avgCostBasis = totalSharesBought > 0 ? weightedPriceSum / totalSharesBought : 0;
+                
+                // Calculate unrealized P&L: Current Value - Total Investment (WITHOUT dividends)
+                const unrealizedPnL = currentValue - portfolioInvestment;
+                
+                // Calculate unrealized P&L WITH dividends: Current Value - Total Investment + Dividends
+                const unrealizedPnLWithDividends = currentValue - portfolioInvestment + portfolioDividends;
+                
+                // Calculate dividend yield
+                const dividendYield = portfolioInvestment > 0 ? (portfolioDividends / portfolioInvestment) * 100 : 0;
+                
+                // Update portfolio display
+                updateIfExists(`.portfolio-${portfolioNum}-investment`, formatCurrency(portfolioInvestment));
+                updateIfExists(`.portfolio-${portfolioNum}-dividends`, formatCurrency(portfolioDividends));
+                updateIfExists(`.portfolio-${portfolioNum}-shares`, formatNumber(portfolioShares));
+                updateIfExists(`.portfolio-${portfolioNum}-basis`, formatCurrencyPrecise(avgCostBasis));
+                updateIfExists(`.portfolio-${portfolioNum}-unrealized`, formatCurrency(unrealizedPnL));
+                updateIfExists(`.portfolio-${portfolioNum}-unrealized-with-dividends`, formatCurrency(unrealizedPnLWithDividends));
+                updateIfExists(`.portfolio-${portfolioNum}-yield`, formatPercent(dividendYield));
+                
+                // Show/hide closed indicator
+                const closedIndicator = document.getElementById(`portfolio-${portfolioNum}-closed`);
+                if (portfolioShares <= 0 || isClosed) {
+                    closedIndicator.style.display = 'inline-block';
+                } else {
+                    closedIndicator.style.display = 'none';
+                }
+                
+                // Update realized P&L
+                const realizedElement = document.querySelector(`.portfolio-${portfolioNum}-realized`);
+                const realizedItem = document.querySelector(`#portfolio-${portfolioNum}-realized-item`);
+                if (hasWithdrawals) {
+                    // For closed positions: Realized P&L = (Withdrawals + Dividends) - Total Investment
+                    const trueRealizedPnL = (portfolioShares <= 0 || isClosed) ? 
+                        (portfolioRealizedPnL + portfolioDividends - portfolioInvestment) : 
+                        portfolioRealizedPnL;
+                    
+                    updateIfExists(`.portfolio-${portfolioNum}-realized`, formatCurrency(trueRealizedPnL));
+                    realizedElement?.classList.remove('na-value');
+                    if (trueRealizedPnL < 0) {
+                        realizedElement?.classList.add('negative');
+                        realizedElement?.classList.remove('positive');
+                        realizedItem?.classList.add('negative');
+                    } else {
+                        realizedElement?.classList.remove('negative');
+                        realizedElement?.classList.add('positive');
+                        realizedItem?.classList.remove('negative');
+                    }
+                    hasAnyRealized = true;
+                    
+                    // Add to total realized with corrected amount
+                    if (hasWithdrawals) {
+                        totalRealizedPnL += trueRealizedPnL;
+                    }
+                } else {
+                    updateIfExists(`.portfolio-${portfolioNum}-realized`, 'N/A');
+                    realizedElement?.classList.add('na-value');
+                    realizedElement?.classList.remove('negative', 'positive');
+                    realizedItem?.classList.remove('negative');
+                }
+                
+                // Update unrealized P&L styling (traditional)
+                const unrealizedElement = document.querySelector(`.portfolio-${portfolioNum}-unrealized`);
+                const unrealizedItem = document.querySelector(`#portfolio-${portfolioNum}-unrealized-item`);
+                if (unrealizedPnL < 0) {
+                    unrealizedElement?.classList.add('negative');
+                    unrealizedElement?.classList.remove('positive');
+                    unrealizedItem?.classList.add('negative');
+                } else {
+                    unrealizedElement?.classList.remove('negative');
+                    unrealizedElement?.classList.add('positive');
+                    unrealizedItem?.classList.remove('negative');
+                }
+                
+                // Update unrealized P&L with dividends styling
+                const unrealizedWithDividendsElement = document.querySelector(`.portfolio-${portfolioNum}-unrealized-with-dividends`);
+                const unrealizedWithDividendsItem = document.querySelector(`#portfolio-${portfolioNum}-unrealized-with-dividends-item`);
+                if (unrealizedPnLWithDividends < 0) {
+                    unrealizedWithDividendsElement?.classList.add('negative');
+                    unrealizedWithDividendsElement?.classList.remove('positive');
+                    unrealizedWithDividendsItem?.classList.add('negative');
+                } else {
+                    unrealizedWithDividendsElement?.classList.remove('negative');
+                    unrealizedWithDividendsElement?.classList.add('positive');
+                    unrealizedWithDividendsItem?.classList.remove('negative');
+                }
+                
+                // FIXED: Only add to totals if portfolio is NOT closed
+                if (!isClosed && portfolioShares > 0) {
+                    totalInvestmentSum += portfolioInvestment;
+                    totalCurrentValue += currentValue;
+                    totalUnrealizedPnL += unrealizedPnL;
+                    totalUnrealizedPnLWithDividends += unrealizedPnLWithDividends;
+                }
+                
+                // Always add dividends regardless of closed status (cash already received)
+                totalDividends += portfolioDividends;
+            });
+            
+            // Update top-level KPIs
+            updateIfExists('#total-investment', formatCurrency(totalInvestmentSum));
+            updateIfExists('#current-portfolio-value', formatCurrency(totalCurrentValue));
+            updateIfExists('#total-unrealized-pnl', formatCurrency(totalUnrealizedPnL));
+            updateIfExists('#total-unrealized-pnl-with-dividends', formatCurrency(totalUnrealizedPnLWithDividends));
+            updateIfExists('#total-dividends', formatCurrency(totalDividends));
+            updateIfExists('#dividend-yield', formatPercent(totalInvestmentSum > 0 ? (totalDividends / totalInvestmentSum) * 100 : 0));
+            
+            // Update realized P&L at top level
+            const totalRealizedElement = document.getElementById('total-realized-pnl');
+            const realizedCard = document.getElementById('realized-pnl-card');
+            if (hasAnyRealized) {
+                updateIfExists('#total-realized-pnl', formatCurrency(totalRealizedPnL));
+                totalRealizedElement?.classList.remove('na-value');
+                if (totalRealizedPnL < 0) {
+                    totalRealizedElement?.classList.add('negative');
+                    totalRealizedElement?.classList.remove('positive');
+                    realizedCard?.classList.add('negative');
+                } else {
+                    totalRealizedElement?.classList.remove('negative');
+                    totalRealizedElement?.classList.add('positive');
+                    realizedCard?.classList.remove('negative');
+                }
+            } else {
+                updateIfExists('#total-realized-pnl', 'N/A');
+                totalRealizedElement?.classList.add('na-value');
+                totalRealizedElement?.classList.remove('negative', 'positive');
+                realizedCard?.classList.remove('negative');
+            }
+            
+            // Update styling for top-level cards
+            const currentPortfolioCard = document.getElementById('current-portfolio-card');
+            const unrealizedCard = document.getElementById('unrealized-pnl-card');
+            const unrealizedWithDividendsCard = document.getElementById('unrealized-pnl-with-dividends-card');
+            const totalUnrealizedElement = document.getElementById('total-unrealized-pnl');
+            const totalUnrealizedWithDividendsElement = document.getElementById('total-unrealized-pnl-with-dividends');
+            
+            if (totalCurrentValue < totalInvestmentSum) {
+                currentPortfolioCard?.classList.add('negative');
+            } else {
+                currentPortfolioCard?.classList.remove('negative');
+            }
+            
+            // Style traditional unrealized P&L
+            if (totalUnrealizedPnL < 0) {
+                unrealizedCard?.classList.add('negative');
+                totalUnrealizedElement?.classList.add('negative');
+                totalUnrealizedElement?.classList.remove('positive');
+            } else {
+                unrealizedCard?.classList.remove('negative');
+                totalUnrealizedElement?.classList.remove('negative');
+                totalUnrealizedElement?.classList.add('positive');
+            }
+            
+            // Style unrealized P&L with dividends
+            if (totalUnrealizedPnLWithDividends < 0) {
+                unrealizedWithDividendsCard?.classList.add('negative');
+                totalUnrealizedWithDividendsElement?.classList.add('negative');
+                totalUnrealizedWithDividendsElement?.classList.remove('positive');
+            } else {
+                unrealizedWithDividendsCard?.classList.remove('negative');
+                totalUnrealizedWithDividendsElement?.classList.remove('negative');
+                totalUnrealizedWithDividendsElement?.classList.add('positive');
+            }
+        }
+        
+        function updateIfExists(selector, value) {
+            const element = document.querySelector(selector);
+            if (element) {
+                element.textContent = value;
+            }
+        }
+        
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
+        
+        function formatCurrencyPrecise(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 4
+            }).format(amount);
+        }
+        
+        function formatNumber(num) {
+            return new Intl.NumberFormat('en-US').format(Math.round(num));
+        }
+        
+        function formatPercent(percent) {
+            return percent.toFixed(1) + '%';
+        }
+
+        function downloadUpdatedFile() {
+            // Create a complete copy of the current document
+            const htmlContent = document.documentElement.cloneNode(true);
+            
+            // Get current values from all editable elements
+            const editableElements = document.querySelectorAll('.editable-text');
+            const clonedEditableElements = htmlContent.querySelectorAll('.editable-text');
+            
+            // Update cloned elements with current values
+            editableElements.forEach((element, index) => {
+                if (clonedEditableElements[index]) {
+                    clonedEditableElements[index].textContent = element.textContent.trim();
+                    clonedEditableElements[index].setAttribute('contenteditable', 'false');
+                    clonedEditableElements[index].classList.remove('editable');
+                }
+            });
+            
+            // FIXED: Preserve select element values correctly
+            const selectElements = document.querySelectorAll('.transaction-select');
+            const clonedSelectElements = htmlContent.querySelectorAll('.transaction-select');
+            
+            selectElements.forEach((element, index) => {
+                if (clonedSelectElements[index]) {
+                    const selectedValue = element.value;
+                    // Clear all selected attributes first
+                    clonedSelectElements[index].querySelectorAll('option').forEach(option => {
+                        option.removeAttribute('selected');
+                    });
+                    // Set the correct option as selected
+                    const targetOption = clonedSelectElements[index].querySelector(`option[value="${selectedValue}"]`);
+                    if (targetOption) {
+                        targetOption.setAttribute('selected', 'selected');
+                    }
+                    // Preserve the CSS classes
+                    clonedSelectElements[index].className = element.className;
+                    clonedSelectElements[index].disabled = true;
+                }
+            });
+            
+            // Reset edit button
+            const editButton = htmlContent.querySelector('.control-btn');
+            if (editButton) {
+                editButton.textContent = '🖊️ Edit Mode';
+                editButton.classList.remove('active');
+            }
+            
+            // Create final HTML
+            const finalHTML = '<!DOCTYPE html>\n' + htmlContent.outerHTML;
+            
+            // Download the file
+            const blob = new Blob([finalHTML], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Portfolio_Analytics_${new Date().toISOString().slice(0,10)}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert('✅ SUCCESS! Downloaded updated file with all your changes saved permanently!\n\nUse the new file going forward - your edits will persist when you reopen it.');
+        }
+
+        function printReport() {
+            window.print();
+        }
+
+        // Auto-calculate when any amount field changes or dropdown selection changes
+        document.addEventListener('input', function(e) {
+            if (e.target.classList.contains('amount-field') || e.target.classList.contains('editable-text')) {
+                calculateTotals();
+            }
+        });
+
+        document.addEventListener('change', function(e) {
+            if (e.target.classList.contains('transaction-select')) {
+                updateTransactionType(e.target);
+                calculateTotals(); // Ensure calculations update immediately
+            }
+        });
+
+        // Also trigger calculation on keyup for immediate feedback
+        document.addEventListener('keyup', function(e) {
+            if (e.target.classList.contains('amount-field')) {
+                calculateTotals();
+            }
+        });
+
+        // Tooltip positioning
+        document.addEventListener('mouseover', function(e) {
+            if (e.target.classList.contains('info-tooltip')) {
+                const tooltip = e.target.querySelector('.tooltiptext');
+                if (tooltip) {
+                    const rect = e.target.getBoundingClientRect();
+                    const tooltipRect = tooltip.getBoundingClientRect();
+                    
+                    // Position tooltip to the left of the icon, above it
+                    tooltip.style.left = (rect.left - tooltipRect.width - 10) + 'px';
+                    tooltip.style.top = (rect.top - tooltipRect.height - 10) + 'px';
+                    
+                    // Ensure tooltip stays within viewport
+                    if (rect.left - tooltipRect.width - 10 < 0) {
+                        tooltip.style.left = '10px';
+                    }
+                    if (rect.top - tooltipRect.height - 10 < 0) {
+                        tooltip.style.top = (rect.bottom + 10) + 'px';
+                    }
+                }
+            }
+        });
+
+        // Initialize calculations on load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize select elements as disabled and apply styling
+            document.querySelectorAll('.transaction-select').forEach(element => {
+                element.disabled = true;
+                // Apply initial styling based on selected value
+                updateTransactionType(element);
+            });
+            
+            calculateTotals();
+        });
+    </script>
+</body>
+</html>
